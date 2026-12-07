@@ -1,0 +1,206 @@
+@baseUrl = http://localhost:3001
+@moviesUrl = {{baseUrl}}/movies
+@authUrl = {{baseUrl}}/auth
+
+
+### PART 1: REGISTRATION & LOGIN TESTS
+
+### 1a. Register regular user (201 Created, or 409 if already registered)
+POST {{authUrl}}/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "StrongPassword123!"
+}
+
+### 1b. Register duplicate user -> 409 Conflict
+POST {{authUrl}}/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "StrongPassword123!"
+}
+
+### 1c. Register admin user (201 Created, or 409 if already registered)
+POST {{authUrl}}/register
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "StrongPassword123!"
+}
+
+### 1d. Login with unknown user -> 401 Unauthorized
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "StrongPassword123!"
+}
+
+### 1e. Login with incorrect password -> 401 Unauthorized
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "WrongPassword!"
+}
+
+
+### PART 2: LOGIN & CAPTURE TOKENS
+
+### 2a. Login as regular user -> 200 OK
+# @name userLogin
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "StrongPassword123!"
+}
+
+@userToken = {{userLogin.response.body.$.token}}
+
+### 2b. Login as admin user -> 200 OK
+# @name adminLogin
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "StrongPassword123!"
+}
+
+@adminToken = {{adminLogin.response.body.$.token}}
+
+
+### PART 3: PUBLIC & UNAUTHENTICATED ACCESS
+
+### 3a. Public GET all movies -> 200 OK
+GET {{moviesUrl}}
+
+### 3b. Public GET missing movie -> 404 Not Found
+GET {{moviesUrl}}/999999
+
+### 3c. Public GET invalid movie ID -> 400 Bad Request
+GET {{moviesUrl}}/abc
+
+### 3d. Unauthenticated POST (no token) -> 401 Unauthorized
+POST {{moviesUrl}}
+Content-Type: application/json
+
+{
+  "title": "Dune",
+  "director": "Denis Villeneuve",
+  "year": 2021
+}
+
+### ==========================================
+### PART 4: AUTHENTICATED USER & VALIDATION
+### ==========================================
+
+### 4a. Valid POST with user token -> 201 Created
+# @name createdMovie
+POST {{moviesUrl}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "  Inception  ",
+  "director": "Christopher Nolan",
+  "year": 2010
+}
+
+@newMovieId = {{createdMovie.response.body.$.id}}
+
+### 4b. GET newly created movie (public) -> 200 OK
+GET {{moviesUrl}}/{{newMovieId}}
+
+### 4c. POST missing required field -> 400 Bad Request
+POST {{moviesUrl}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "Inception",
+  "director": "Christopher Nolan"
+}
+
+### 4d. POST wrong data type -> 400 Bad Request
+POST {{moviesUrl}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "Inception",
+  "director": "Christopher Nolan",
+  "year": "not-a-year"
+}
+
+### 4e. POST unknown property -> 400 Bad Request
+POST {{moviesUrl}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "Inception",
+  "director": "Christopher Nolan",
+  "year": 2010,
+  "rating": 5
+}
+
+### 4f. Complete PUT with user token -> 200 OK
+PUT {{moviesUrl}}/{{newMovieId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "Interstellar",
+  "director": "Christopher Nolan",
+  "year": 2014
+}
+
+### 4g. Incomplete PUT -> 400 Bad Request
+PUT {{moviesUrl}}/{{newMovieId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "Interstellar",
+  "director": "Christopher Nolan"
+}
+
+### 4h. Valid PATCH with one field -> 200 OK
+PATCH {{moviesUrl}}/{{newMovieId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "year": 2015
+}
+
+### 4i. Empty PATCH -> 400 Bad Request
+PATCH {{moviesUrl}}/{{newMovieId}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{}
+
+
+### PART 5: ROLE-BASED AUTHORIZATION (RBAC)
+
+### 5a. DELETE as regular user -> 403 Forbidden
+DELETE {{moviesUrl}}/{{newMovieId}}
+Authorization: Bearer {{userToken}}
+
+### 5b. DELETE as admin user -> 204 No Content
+DELETE {{moviesUrl}}/{{newMovieId}}
+Authorization: Bearer {{adminToken}}
+
+### 5c. Repeat DELETE as admin on already-deleted movie -> 404 Not Found
+DELETE {{moviesUrl}}/{{newMovieId}}
+Authorization: Bearer {{adminToken}}

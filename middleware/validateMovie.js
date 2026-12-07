@@ -1,8 +1,8 @@
 export default function validateMovie(schema) {
   return (req, res, next) => {
-    const { error, value } = schema.validate(req.body, {
+     const { error, value } = schema.validate(req.body, {
       abortEarly: false,
-      stripUnknown: true
+      stripUnknown: false
     });
 
     if (error) {
@@ -15,6 +15,7 @@ export default function validateMovie(schema) {
       });
     }
 
+    req.body = value;
     req.validatedBody = value;
     next();
   };

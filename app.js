@@ -3,6 +3,7 @@ import express from "express";
 import morgan from "morgan";
 import pool from "./config/db.js";
 import moviesRouter from "./routes/movies.js";
+import authRoutes from "./routes/auth.js";
 import notFoundHandler from "./middleware/notFoundHandler.js";
 import errorHandler from "./middleware/errorHandler.js";
 
@@ -25,7 +26,7 @@ app.get("/health/database", async (req, res, next) => {
 });
 
 app.use("/movies", moviesRouter);
-
+app.use("/auth", authRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
